@@ -1,0 +1,1 @@
+# Keep keystore classes safe
