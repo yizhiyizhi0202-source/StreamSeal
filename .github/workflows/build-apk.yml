@@ -1,0 +1,68 @@
+name: Build and Release StreamSeal APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 36
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: ./gradlew :core:common:test --no-daemon
+
+      - name: Build ARM64 Debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Build ARM64 Release APK (unsigned)
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Rename APK outputs
+        run: |
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk StreamSeal-arm64-v8a-debug.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk StreamSeal-arm64-v8a-release-unsigned.apk
+
+      - name: Upload APKs to GitHub Actions Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamSeal-APKs
+          path: |
+            StreamSeal-arm64-v8a-debug.apk
+            StreamSeal-arm64-v8a-release-unsigned.apk
+
+      - name: Publish APKs to Release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: StreamSeal v1.0.0 (Android 16 ARM64)
+          files: |
+            StreamSeal-arm64-v8a-debug.apk
+            StreamSeal-arm64-v8a-release-unsigned.apk
+          body: |
+            StreamSeal v1.0.0 首次发布：
+
+            - **StreamSeal-arm64-v8a-debug.apk**：已签名 Debug 版，可直接安装到 Android 16 ARM64 手机
+            - **StreamSeal-arm64-v8a-release-unsigned.apk**：未签名 Release 版，公开分发前请使用自有私钥签名（见 SIGNING_AND_BUILD.md）
